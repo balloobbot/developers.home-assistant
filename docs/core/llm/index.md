@@ -166,7 +166,7 @@ class MyConversationEntity(conversation.ConversationEntity):
 
 ## Creating your own API
 
-To create your own API, you need to create a class that inherits from `API` and implement the `async_get_api_instance` method. It returns an `APIInstance` holding the list of `Tool` objects that represent the functionality you want to expose to the LLM, together with the prompt that tells the LLM how to use them.
+To create your own API, you need to create a class that inherits from `API` and implement the `async_get_api_instance` method. It returns an `APIInstance` holding the list of `Tool` objects that represent the functionality you want to expose to the LLM, together with the prompt that tells the LLM how to use them. If the prompt and the tools are the same for every request, use [`llm.StaticAPI`](#api-with-a-fixed-prompt-and-fixed-tools) and do not create a class.
 
 ### Tools
 
@@ -330,6 +330,40 @@ The `llm.APIInstance` class has the following attributes:
 | `llm_context`    | LLMContext | The context of the tool call. Required.                                                                 |
 | `tools`           | list[Tool] | The tools that are available in this API. Required.                                                     |
 | `custom_serializer` | Callable | Optional function to convert probatio schemas (for example selectors) into the JSON schema the LLM expects. Defaults to `None`. |
+
+### API with a fixed prompt and fixed tools
+
+If the prompt and the tools of your API are the same for every request, you do not need your own class. Use `llm.StaticAPI`:
+
+```python
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import llm
+
+
+async def async_setup_api(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Register the API with Home Assistant."""
+    unreg = llm.async_register_api(
+        hass,
+        llm.StaticAPI(
+            hass=hass,
+            id=f"my_unique_key-{entry.entry_id}",
+            name=entry.title,
+            api_prompt="Call the tools to fetch data from Home Assistant.",
+            tools=[TimeTool()],
+        ),
+    )
+    entry.async_on_unload(unreg)
+```
+
+The `llm.StaticAPI` class has the attributes of `llm.API` and the following attributes:
+
+| Name              | Type    | Description                                                                                             |
+|-------------------|---------|---------------------------------------------------------------------------------------------------------|
+| `api_prompt`      | string  | Instructions for LLM on how to use the LLM tools. Required.                                             |
+| `tools`           | list[Tool] | The tools that are available in this API. Required.                                                  |
+
+Each API instance gets the same prompt and the same tool objects. Create your own class that inherits from `API` if the prompt or the tools depend on the `LLMContext`, for example on the device of the user.
 
 ## Exposing an API over MCP
 
